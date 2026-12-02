@@ -25,18 +25,18 @@ def is_valid_log_level(value: Any) -> int:
     return level_mappings[value]
 
 
-def is_valid_yymmdd(value: Any) -> datetime.datetime:
+def is_valid_yymmdd(value: Any) -> datetime.date:
     try:
         if not (isinstance(value, str) and len(value) == 6):
             raise ValueError
 
         if value == '000000':
-            return datetime.datetime.fromtimestamp(0, datetime.UTC)
+            return datetime.datetime.fromtimestamp(0, datetime.UTC).date()
         elif value == '999999':
             # Maximum possible value for yymmdd in this century
-            return datetime.datetime.fromtimestamp(4102387200, datetime.UTC)
+            return datetime.datetime.fromtimestamp(4102387200, datetime.UTC).date()
 
-        return datetime.datetime.strptime(value, '%y%m%d').replace(tzinfo=datetime.UTC)
+        return datetime.datetime.strptime(value, '%y%m%d').replace(tzinfo=datetime.UTC).date()
     except ValueError:
         raise ValueError('input should be a valid date in YYMMDD format.')
 

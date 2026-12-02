@@ -318,10 +318,10 @@ class APIService:
 
         # Making sure that date is in a valid format
         if date == '*':
-            full_date = datetime.datetime.fromtimestamp(0, datetime.UTC)
+            full_date = datetime.datetime.fromtimestamp(0).date()
         else:
             try:
-                full_date = datetime.datetime.strptime(date, '%y%m%d').replace(tzinfo=datetime.UTC)
+                full_date = datetime.datetime.strptime(date, '%y%m%d').date()
             except Exception:
                 raise fastapi.HTTPException(status_code=fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
                                             detail="Invalid date. Date must be of the form 'YYMMDD'.")
@@ -399,10 +399,10 @@ class APIService:
 
         # Making sure that date is in a valid format
         if date == '*':
-            full_date = datetime.datetime.fromtimestamp(0, datetime.UTC)
+            full_date = datetime.datetime.fromtimestamp(0).date()
         else:
             try:
-                full_date = datetime.datetime.strptime(date, '%y%m%d').replace(tzinfo=datetime.UTC)
+                full_date = datetime.datetime.strptime(date, '%y%m%d').date()
             except Exception:
                 raise fastapi.HTTPException(status_code=fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
                                             detail="Invalid date. Date must be of the form 'YYMMDD'.")
@@ -465,7 +465,7 @@ class APIService:
 
         # Making sure that date is in a valid format
         try:
-            full_date = datetime.datetime.strptime(date, '%y%m%d').replace(tzinfo=datetime.UTC)
+            full_date = datetime.datetime.strptime(date, '%y%m%d').date()
         except Exception:
             raise fastapi.HTTPException(status_code=fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
                                         detail="Invalid date. Date must be of the form 'YYMMDD'.")

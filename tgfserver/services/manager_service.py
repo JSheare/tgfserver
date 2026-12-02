@@ -317,20 +317,20 @@ class ManagerService(ServiceBase):
         # Checking to see how many rows were updated successfully and generating the correct output
         total_rows = len(rows) - 1  # The first row is always just the column names, hence the - 1
         if total_rows - successful_rows == 0:
-            self._logger.debug(f"Database update: successfully parsed and updated {successful_rows} rows from "
+            self._logger.debug(f"Database update: successfully parsed and updated {successful_rows} row(s) from "
                                f"sheet '{sheet_name}'.")
-            return f"Successfully parsed and updated {successful_rows} rows from sheet '{sheet_name}'.\n"
+            return f"Successfully parsed and updated {successful_rows} row(s) from sheet '{sheet_name}'.\n"
         else:
-            self._logger.debug(f"Database update: {successful_rows}/{total_rows} rows from sheet '{sheet_name}' "
+            self._logger.debug(f"Database update: {successful_rows}/{total_rows} row(s) from sheet '{sheet_name}' "
                                f"parsed and updated.")
-            return (f"{successful_rows}/{total_rows} rows from sheet '{sheet_name}' parsed and updated. "
+            return (f"{successful_rows}/{total_rows} row(s) from sheet '{sheet_name}' parsed and updated. "
                     f"See log for details.\n")
 
     @staticmethod
-    def _parse_html_for_table(content: str) -> List[Dict[str, Any]]:
+    def _parse_html_for_table(content: str, selector_name: str) -> List[Dict[str, Any]]:
         """Parses the given HTML for a weather table and returns it as a list of dictionaries: one for each row."""
         soup = BeautifulSoup(content, 'lxml')
-        table = soup.select_one('.observation-table table')
+        table = soup.select_one(selector_name)
 
         if table is None:
             raise ValueError('observations table missing.')
@@ -350,19 +350,19 @@ class ManagerService(ServiceBase):
 
         return data
 
-    async def _scrape_weather_table(self, page: playwright.async_api.Page, local_date: datetime.datetime,
+    async def _scrape_weather_table(self, page: playwright.async_api.Page, local_time: datetime.datetime,
                                     weather_station: str) -> List[Dict[str, Any]]:
         """Scrapes a weather website for weather data from the given weather station on the given local date."""
         await page.goto(f'https://www.wunderground.com/history/daily/'
-                        f'{weather_station}/date/{local_date.strftime("%Y-%m-%d")}',
+                        f'{weather_station}/date/{local_time.strftime("%Y-%m-%d")}',
                         wait_until='domcontentloaded')
         # Waiting for the javascript that fetches the tables to run
-        await page.wait_for_selector('.observation-table table', timeout=self._config.scrape_timeout_sec * 1000)
+        selector_name = 'table.observations-table'
+        await page.wait_for_selector(selector_name, timeout=self._config.scrape_timeout_sec * 1000)
 
-        rows = await asyncio.to_thread(self._parse_html_for_table, await page.content())
+        rows = await asyncio.to_thread(self._parse_html_for_table, await page.content(), selector_name)
+        beginning_of_day = local_time.timestamp()
         # Validating and coercing the rows and returning them
-        beginning_of_day = local_date.timestamp() - (local_date.hour * 60 ** 2 + local_date.minute * 60 +
-                                                     local_date.second + local_date.microsecond * 1e-6)
         for i in range(len(rows)):
             rows[i] = WeatherModel(**rows[i]).model_dump()
             # Replacing the clock time with a timestamp in UTC
@@ -398,12 +398,12 @@ class ManagerService(ServiceBase):
                                        f"{deployment['start_date'].strftime("%Y-%m-%d")} "
                                        f"to {deployment['end_date'].strftime("%Y-%m-%d")} "
                                        f"with weather station '{deployment['weather_station']}'.")
+                    now = datetime.datetime.now(datetime.UTC).date()
                     # Skipping deployments that haven't started yet
-                    if deployment['start_date'] > datetime.datetime.now(datetime.UTC):
+                    if deployment['start_date'] > now:
                         continue
 
                     # Getting a list of missing weather dates based on what's in the database already
-                    now = datetime.datetime.now(datetime.UTC)
                     if deployment['end_date'] > now:
                         end_date = now
                     else:
@@ -431,12 +431,18 @@ class ManagerService(ServiceBase):
                         self._logger.debug(f"Database update: scraping weather data from "
                                            f"{missing_date.strftime("%Y-%m-%d")} for instrument '{instrument}'.")
                         try:
-                            local_date = missing_date.astimezone(zoneinfo.ZoneInfo(deployment['tz_identifier']))
+                            local_time = (
+                                datetime.datetime.combine(missing_date, datetime.datetime.min.time(),
+                                                          tzinfo=datetime.UTC).astimezone(
+                                    zoneinfo.ZoneInfo(deployment['tz_identifier'])))
+                            local_time -= datetime.timedelta(hours=local_time.hour, minutes=local_time.minute,
+                                                             seconds=local_time.second,
+                                                             microseconds=local_time.microsecond)
                             # Checking to see that the day has completely elapsed and skipping it if it hasn't
-                            if (datetime.datetime.now(datetime.UTC) - local_date) < datetime.timedelta(days=1):
+                            if (datetime.datetime.now(datetime.UTC) - local_time) < datetime.timedelta(days=1):
                                 continue
 
-                            rows = await self._scrape_weather_table(page, local_date, deployment['weather_station'])
+                            rows = await self._scrape_weather_table(page, local_time, deployment['weather_station'])
                             retrieval_failure = False
                             for row in rows:
                                 row['instrument'] = instrument
@@ -450,7 +456,7 @@ class ManagerService(ServiceBase):
                             successful_days += 1
                         except playwright.async_api.Error:
                             self._logger.exception(f"Database update: failed to retrieve weather data "
-                                                   f"(local date: {local_date.strftime("%Y-%m-%d")}; "
+                                                   f"(local date: {local_time.strftime("%Y-%m-%d")}; "
                                                    f"weather station '{deployment['weather_station']}') "
                                                    f"for instrument '{instrument}' due to an exception:")
                             failed_days = True
@@ -465,11 +471,11 @@ class ManagerService(ServiceBase):
                                 break
                         except (ValueError, KeyError) as ex:
                             self._logger.error(f"Database update: failed to scrape weather data "
-                                               f"(local date: {local_date.strftime("%Y-%m-%d")}; "
+                                               f"(local date: {local_time.strftime("%Y-%m-%d")}; "
                                                f"weather station '{deployment['weather_station']}') "
                                                f"for instrument '{instrument}'. Measurements table is missing or "
                                                f"contains unexpected columns. Stopping scraping attempts for this "
-                                               f"instrument. {ex}")
+                                               f"instrument.")
                             failed_days = True
                             raise RuntimeError
                         except pydantic.ValidationError as ex:
@@ -483,7 +489,7 @@ class ManagerService(ServiceBase):
 
                             self._logger.error(f"Database update: encountered a validation error when attempting "
                                                 f"to validate scraped weather data "
-                                                f"(local date: {local_date.strftime("%Y-%m-%d")}; "
+                                                f"(local date: {local_time.strftime("%Y-%m-%d")}; "
                                                 f"weather station '{deployment['weather_station']}') "
                                                 f"for instrument '{instrument}'. "
                                                 f"Issues: \n{''.join(issues_strings)}. Stopping scraping attempts "
@@ -493,14 +499,14 @@ class ManagerService(ServiceBase):
                         except psycopg.Error:
                             self._logger.exception(f"Database update: encountered a database exception when attempting "
                                                    f"to insert weather data "
-                                                   f"(local date: {local_date.strftime("%Y-%m-%d")}; "
+                                                   f"(local date: {local_time.strftime("%Y-%m-%d")}; "
                                                    f"weather station '{deployment['weather_station']}') "
                                                    f"into the database for instrument '{instrument}':")
                             failed_days = True
                         except Exception:
                             self._logger.exception(f"Database update: encountered an exception when attempting "
                                                    f"to scrape sweather data "
-                                                   f"(local date: {local_date.strftime("%Y-%m-%d")}; "
+                                                   f"(local date: {local_time.strftime("%Y-%m-%d")}; "
                                                    f"weather station '{deployment['weather_station']}') "
                                                    f"for instrument '{instrument}':")
                             failed_days = True

@@ -28,7 +28,7 @@ class ScintillatorsModel(pydantic.BaseModel):
 class ConfigurationsModel(pydantic.BaseModel):
     """A model for validating rows coming from the Configurations sheet."""
     instrument_name: Annotated[str, pydantic.AfterValidator(v.is_valid_instrument_name)]
-    after_date: Annotated[datetime.datetime, pydantic.BeforeValidator(v.is_valid_yymmdd)]
+    after_date: Annotated[datetime.date, pydantic.BeforeValidator(v.is_valid_yymmdd)]
     scint_name: str
     erc: str
     format_name: str
@@ -39,8 +39,8 @@ class DeploymentsModel(pydantic.BaseModel):
     """A model for validating rows coming from the Deployments sheet."""
     location: str
     instrument_name: Annotated[str, pydantic.AfterValidator(v.is_valid_instrument_name)]
-    start_date: Annotated[datetime.datetime, pydantic.BeforeValidator(v.is_valid_yymmdd)]
-    end_date: Annotated[datetime.datetime, pydantic.BeforeValidator(v.is_valid_yymmdd)]
+    start_date: Annotated[datetime.date, pydantic.BeforeValidator(v.is_valid_yymmdd)]
+    end_date: Annotated[datetime.date, pydantic.BeforeValidator(v.is_valid_yymmdd)]
     tz_identifier: str
     weather_station: str
     sounding_station: str
