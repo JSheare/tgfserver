@@ -77,6 +77,7 @@ The user config file can be found at ~/.config/tgfserver/tgfserver.ini
 - db_name: the name of the backend database.
 - db_user: the name of the database role used by the dispatcher service.
 - db_password: the password of the database role used by the dispatcher service.
+- schedule_transfer: enables or disables data file transfer scheduling.
 - start_day: the starting day of the week for data file transfer scheduling. Should be a number 1-7.
 - end_day: the ending day of the week for data file transfer scheduling. Should be a number 1-7.
 - start_time_sec: the starting time of day (in seconds) for data file transfer scheduling on each valid day of the week.

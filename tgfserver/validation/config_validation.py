@@ -47,6 +47,7 @@ class DispatcherModel(pydantic.BaseModel):
     db_name: str
     db_user: str
     db_password: str
+    schedule_transfers: bool
     start_day: Annotated[int, pydantic.AfterValidator(v.is_valid_day_of_week)]
     end_day: Annotated[int, pydantic.AfterValidator(v.is_valid_day_of_week)]
     start_time_sec: Annotated[int, pydantic.AfterValidator(v.is_valid_day_sec)]

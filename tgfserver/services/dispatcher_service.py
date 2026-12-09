@@ -255,6 +255,10 @@ class TransferScheduler:
         """
 
         await self._waitlist_available.wait()  # Waiting for waitlist registration to open
+
+        if not self._config.schedule_transfers:
+            return False, 'schedule closed'
+
         target_date = self._get_target_date()
         # Rejecting the registration if the next day isn't valid for scheduling or if there's nothing to transfer
         if not self._day_map[target_date.isoweekday()] or total_bytes <= 0:
@@ -642,8 +646,8 @@ class DispatcherService(ServiceBase):
 
     async def _reload_callback(self, diff: Set[str]) -> None:
         restart_required = {'service_host', 'service_port', 'db_pool_size', 'db_host', 'db_port',
-                            'db_connect_timeout_sec', 'db_name', 'db_user', 'db_password', 'start_day', 'end_day',
-                            'scheduling_deadline', 'digest_time'}
+                            'db_connect_timeout_sec', 'db_name', 'db_user', 'db_password', 'schedule_transfers',
+                            'start_day', 'end_day', 'scheduling_deadline', 'digest_time'}
         if len(diff.intersection(restart_required)) > 0:
             self._logger.warning('Service restart required for some updated config options to take effect.')
 
