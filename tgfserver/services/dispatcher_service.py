@@ -226,7 +226,9 @@ class TransferScheduler:
             bias_correction = (math.sqrt(2 / (n - 1)) * math.gamma(n / 2) / math.gamma((n - 1) / 2))
             # Via the empirical rule, two standard deviations will cover ~95% of the values in the distribution, so this
             # will return something close to the worst possible rate based on the measurements
-            return mean - 2 * (standard_dev / bias_correction)
+            estimated_rate = mean - 2 * (standard_dev / bias_correction)
+            if estimated_rate > 0:
+                return estimated_rate
 
         return valid_rates[0]
 
